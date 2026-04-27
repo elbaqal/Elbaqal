@@ -1,0 +1,813 @@
+import { useState, useEffect, useCallback } from "react";
+
+// ============================================================
+// DATA
+// ============================================================
+const PRODUCTS_DATA = [
+  { id: 1, name: "طماطم بلدية طازجة", category: "خضرة", price: 4.5, oldPrice: 5.5, emoji: "🍅", origin: "الداخلة", stock: 50, badge: "-20%" },
+  { id: 2, name: "زيت الزيتون البكر 1L", category: "زيوت", price: 45, emoji: "🫒", origin: "مكناس", stock: 30, badge: "جديد" },
+  { id: 3, name: "برتقال نضار 1kg", category: "فواكه", price: 6, emoji: "🍊", origin: "سوس", stock: 80 },
+  { id: 4, name: "جبن الكرم 200g", category: "ألبان", price: 18, oldPrice: 21, emoji: "🧀", origin: "الدار البيضاء", stock: 25, badge: "-15%" },
+  { id: 5, name: "عسل أصلي طبيعي 500g", category: "منوعات", price: 85, emoji: "🍯", origin: "إفران", stock: 15 },
+  { id: 6, name: "هريسة مغربية أصلية", category: "توابل", price: 12, emoji: "🌶️", origin: "مراكش", stock: 40, badge: "حار!" },
+  { id: 7, name: "جزر طازج 1kg", category: "خضرة", price: 3.5, emoji: "🥕", origin: "الغرب", stock: 60 },
+  { id: 8, name: "أتاي مغربي 200g", category: "مشروبات", price: 22, oldPrice: 24, emoji: "☕", origin: "الرشيدية", stock: 35, badge: "-10%" },
+  { id: 9, name: "خبز الدار طازج", category: "مخبوزات", price: 2, emoji: "🥖", origin: "محلي", stock: 20 },
+  { id: 10, name: "زبدة طبيعية 250g", category: "ألبان", price: 16, emoji: "🧈", origin: "مكناس", stock: 28 },
+  { id: 11, name: "تفاح أحمر 1kg", category: "فواكه", price: 8, emoji: "🍎", origin: "ميدلت", stock: 45 },
+  { id: 12, name: "بهارات مغربية Mix", category: "توابل", price: 9, emoji: "🌿", origin: "فاس", stock: 55 },
+];
+
+const CATEGORIES = ["الكل", "خضرة", "فواكه", "ألبان", "زيوت", "توابل", "مشروبات", "مخبوزات", "منوعات"];
+
+const ORDERS_DATA = [
+  { id: "BQ-001", customer: "فاطمة الزهراء", total: 87.5, status: "مكتمل", date: "2025-04-20", items: 4 },
+  { id: "BQ-002", customer: "يوسف العلوي", total: 134, status: "قيد التوصيل", date: "2025-04-21", items: 6 },
+  { id: "BQ-003", customer: "خديجة بنعلي", total: 56, status: "جديد", date: "2025-04-22", items: 3 },
+  { id: "BQ-004", customer: "محمد الإدريسي", total: 210, status: "جديد", date: "2025-04-22", items: 8 },
+];
+
+// ============================================================
+// STYLES
+// ============================================================
+const G = {
+  green: "#1a6b3c", greenL: "#2d9e5f", greenP: "#e8f5ee",
+  red: "#c0392b", gold: "#d4a017", cream: "#fdf8f0",
+  dark: "#1a1a1a", clay: "#8b4513", white: "#fff",
+};
+
+const css = `
+  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Cairo',sans-serif;background:${G.cream};color:${G.dark};direction:rtl}
+  ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:#f1f1f1}
+  ::-webkit-scrollbar-thumb{background:${G.green};border-radius:3px}
+  input,button,select{font-family:'Cairo',sans-serif}
+  @keyframes slideIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.2)}100%{transform:scale(1)}}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .slide-in{animation:slideIn 0.4s ease both}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:${G.dark};color:white;
+    padding:12px 24px;border-radius:12px;font-weight:700;font-size:0.9rem;z-index:9999;
+    animation:slideIn 0.3s ease;border-right:4px solid ${G.green}}
+`;
+
+// ============================================================
+// COMPONENTS
+// ============================================================
+
+function Toast({ msg }) {
+  if (!msg) return null;
+  return <div className="toast">{msg}</div>;
+}
+
+function Navbar({ page, setPage, cartCount, user, setUser }) {
+  return (
+    <nav style={{
+      position: "fixed", top: 0, left: 0, right: 0, zIndex: 200,
+      background: "rgba(253,248,240,0.95)", backdropFilter: "blur(12px)",
+      borderBottom: `2px solid ${G.green}`, padding: "0.8rem 1.5rem",
+      display: "flex", alignItems: "center", justifyContent: "space-between",
+    }}>
+      <div onClick={() => setPage("shop")} style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
+        <div style={{
+          width: 40, height: 40, background: G.green, borderRadius: 10,
+          display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: "1.3rem", boxShadow: `3px 3px 0 ${G.gold}`,
+        }}>🛒</div>
+        <div>
+          <div style={{ fontSize: "1.2rem", fontWeight: 900, color: G.green, lineHeight: 1 }}>البقّال</div>
+          <div style={{ fontSize: "0.6rem", color: G.clay, letterSpacing: 3, textTransform: "uppercase" }}>ELBAQAL</div>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        {["shop", "orders"].map(p => (
+          <button key={p} onClick={() => setPage(p)} style={{
+            background: page === p ? G.green : "transparent",
+            color: page === p ? "white" : G.dark,
+            border: `2px solid ${page === p ? G.green : "#ddd"}`,
+            padding: "6px 14px", borderRadius: 8, cursor: "pointer",
+            fontWeight: 700, fontSize: "0.85rem",
+          }}>
+            {p === "shop" ? "🏪 المتجر" : "📦 طلبياتي"}
+          </button>
+        ))}
+        {user?.isAdmin && (
+          <button onClick={() => setPage("admin")} style={{
+            background: page === "admin" ? G.gold : "transparent",
+            color: page === "admin" ? G.dark : G.gold,
+            border: `2px solid ${G.gold}`,
+            padding: "6px 14px", borderRadius: 8, cursor: "pointer",
+            fontWeight: 700, fontSize: "0.85rem",
+          }}>⚙️ إدارة</button>
+        )}
+      </div>
+
+      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        {user ? (
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <span style={{ fontWeight: 700, fontSize: "0.85rem" }}>👋 {user.name}</span>
+            <button onClick={() => setUser(null)} style={{
+              background: "transparent", border: `2px solid #ddd`,
+              padding: "6px 12px", borderRadius: 8, cursor: "pointer", fontSize: "0.8rem",
+            }}>خروج</button>
+          </div>
+        ) : (
+          <button onClick={() => setPage("auth")} style={{
+            background: "transparent", border: `2px solid ${G.green}`,
+            color: G.green, padding: "6px 14px", borderRadius: 8,
+            cursor: "pointer", fontWeight: 700, fontSize: "0.85rem",
+          }}>🔐 دخول</button>
+        )}
+        <button onClick={() => setPage("cart")} style={{
+          background: G.green, color: "white",
+          border: "none", padding: "8px 16px", borderRadius: 8,
+          cursor: "pointer", fontWeight: 700, fontSize: "0.85rem",
+          boxShadow: `3px 3px 0 ${G.gold}`, display: "flex", alignItems: "center", gap: 6,
+        }}>
+          🛒
+          {cartCount > 0 && (
+            <span style={{
+              background: G.red, borderRadius: "50%", width: 20, height: 20,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: "0.75rem", fontWeight: 900,
+            }}>{cartCount}</span>
+          )}
+        </button>
+      </div>
+    </nav>
+  );
+}
+
+// ============================================================
+// SHOP PAGE
+// ============================================================
+function ShopPage({ cart, setCart, showToast }) {
+  const [cat, setCat] = useState("الكل");
+  const [search, setSearch] = useState("");
+  const [products, setProducts] = useState(PRODUCTS_DATA);
+
+  const filtered = products.filter(p =>
+    (cat === "الكل" || p.category === cat) &&
+    (p.name.includes(search) || p.origin.includes(search))
+  );
+
+  const addToCart = (product) => {
+    setCart(prev => {
+      const ex = prev.find(i => i.id === product.id);
+      if (ex) return prev.map(i => i.id === product.id ? { ...i, qty: i.qty + 1 } : i);
+      return [...prev, { ...product, qty: 1 }];
+    });
+    showToast(`✅ تم إضافة ${product.emoji} ${product.name}`);
+  };
+
+  const inCart = (id) => cart.find(i => i.id === id)?.qty || 0;
+
+  return (
+    <div style={{ paddingTop: 80 }}>
+      {/* Search + Filter */}
+      <div style={{ padding: "1.5rem", background: G.greenP, borderBottom: `2px solid ${G.green}` }}>
+        <input
+          value={search} onChange={e => setSearch(e.target.value)}
+          placeholder="🔍 ابحث عن منتج..."
+          style={{
+            width: "100%", padding: "12px 16px", borderRadius: 10,
+            border: `2.5px solid ${G.green}`, background: "white",
+            fontSize: "1rem", outline: "none", marginBottom: 12,
+          }}
+        />
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {CATEGORIES.map(c => (
+            <button key={c} onClick={() => setCat(c)} style={{
+              padding: "6px 14px", borderRadius: 100,
+              background: cat === c ? G.green : "white",
+              color: cat === c ? "white" : G.dark,
+              border: `2px solid ${cat === c ? G.green : "#ddd"}`,
+              cursor: "pointer", fontWeight: 700, fontSize: "0.82rem",
+              transition: "all 0.2s",
+            }}>{c}</button>
+          ))}
+        </div>
+      </div>
+
+      {/* Products Grid */}
+      <div style={{ padding: "1.5rem", display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(180px,1fr))", gap: 16 }}>
+        {filtered.map((p, i) => (
+          <div key={p.id} className="slide-in" style={{
+            background: "white", borderRadius: 16, border: `2.5px solid ${G.dark}`,
+            boxShadow: `4px 4px 0 ${G.dark}`, overflow: "hidden",
+            animationDelay: `${i * 0.05}s`, position: "relative",
+          }}>
+            {p.badge && (
+              <div style={{
+                position: "absolute", top: 8, right: 8,
+                background: p.badge.includes("%") ? G.red : p.badge === "جديد" ? G.green : G.gold,
+                color: "white", fontSize: "0.7rem", fontWeight: 900,
+                padding: "2px 8px", borderRadius: 6,
+              }}>{p.badge}</div>
+            )}
+            <div style={{
+              height: 110, background: G.greenP,
+              display: "flex", alignItems: "center", justifyContent: "center",
+              fontSize: "3.5rem",
+            }}>{p.emoji}</div>
+            <div style={{ padding: "12px" }}>
+              <div style={{ fontWeight: 700, fontSize: "0.9rem", marginBottom: 2 }}>{p.name}</div>
+              <div style={{ fontSize: "0.75rem", color: "#999", marginBottom: 8 }}>🇲🇦 {p.origin}</div>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <div>
+                  <span style={{ fontWeight: 900, fontSize: "1.1rem", color: G.green }}>{p.price} د</span>
+                  {p.oldPrice && <span style={{ fontSize: "0.75rem", color: "#aaa", textDecoration: "line-through", marginRight: 4 }}>{p.oldPrice}</span>}
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  {inCart(p.id) > 0 && (
+                    <div style={{
+                      background: G.greenP, color: G.green, borderRadius: 6,
+                      padding: "4px 8px", fontSize: "0.8rem", fontWeight: 700,
+                    }}>{inCart(p.id)}</div>
+                  )}
+                  <button onClick={() => addToCart(p)} style={{
+                    background: G.green, color: "white", border: "none",
+                    width: 32, height: 32, borderRadius: 8, cursor: "pointer",
+                    fontSize: "1.2rem", display: "flex", alignItems: "center", justifyContent: "center",
+                  }}>+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// CART PAGE
+// ============================================================
+function CartPage({ cart, setCart, setPage, user, showToast }) {
+  const [step, setStep] = useState("cart"); // cart | address | payment | success
+  const [address, setAddress] = useState({ city: "", street: "", phone: "" });
+  const [payMethod, setPayMethod] = useState("cash");
+  const [cardNum, setCardNum] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  const delivery = total > 100 ? 0 : 15;
+
+  const updateQty = (id, delta) => {
+    setCart(prev => prev
+      .map(i => i.id === id ? { ...i, qty: i.qty + delta } : i)
+      .filter(i => i.qty > 0)
+    );
+  };
+
+  const handleOrder = async () => {
+    if (!user) { showToast("⚠️ سجل دخولك أولاً!"); return; }
+    setLoading(true);
+    await new Promise(r => setTimeout(r, 1800));
+    setLoading(false);
+    setCart([]);
+    setStep("success");
+  };
+
+  if (step === "success") return (
+    <div style={{ paddingTop: 100, textAlign: "center", padding: "120px 2rem 2rem" }}>
+      <div style={{ fontSize: "5rem", marginBottom: 16 }}>🎉</div>
+      <h2 style={{ fontSize: "2rem", fontWeight: 900, color: G.green, marginBottom: 8 }}>الطلبية وصلات!</h2>
+      <p style={{ color: "#666", marginBottom: 24 }}>رقم الطلبية: <strong>BQ-{Math.floor(Math.random()*9000+1000)}</strong></p>
+      <p style={{ color: "#888", marginBottom: 32 }}>غيوصلك التوصيل دابا في أقل من ساعة 🚚</p>
+      <button onClick={() => setPage("shop")} style={{
+        background: G.green, color: "white", border: "none",
+        padding: "14px 32px", borderRadius: 12, cursor: "pointer",
+        fontWeight: 700, fontSize: "1rem", boxShadow: `4px 4px 0 ${G.gold}`,
+      }}>🛍️ رجع للتسوق</button>
+    </div>
+  );
+
+  return (
+    <div style={{ paddingTop: 80, maxWidth: 700, margin: "0 auto", padding: "100px 1rem 2rem" }}>
+      {/* Steps */}
+      <div style={{ display: "flex", gap: 0, marginBottom: 24, borderRadius: 12, overflow: "hidden", border: `2px solid ${G.green}` }}>
+        {[["cart","🛒 السلة"], ["address","📍 العنوان"], ["payment","💳 الدفع"]].map(([s, label], i) => (
+          <div key={s} style={{
+            flex: 1, padding: "10px", textAlign: "center",
+            background: step === s ? G.green : "white",
+            color: step === s ? "white" : "#999",
+            fontWeight: 700, fontSize: "0.85rem",
+            borderRight: i < 2 ? `2px solid ${G.green}` : "none",
+          }}>{label}</div>
+        ))}
+      </div>
+
+      {/* STEP: Cart */}
+      {step === "cart" && (
+        <div>
+          {cart.length === 0 ? (
+            <div style={{ textAlign: "center", padding: "4rem", color: "#999" }}>
+              <div style={{ fontSize: "4rem" }}>🛒</div>
+              <p style={{ marginTop: 12 }}>السلة فارغة</p>
+              <button onClick={() => setPage("shop")} style={{
+                marginTop: 16, background: G.green, color: "white", border: "none",
+                padding: "10px 24px", borderRadius: 10, cursor: "pointer", fontWeight: 700,
+              }}>تسوق الآن</button>
+            </div>
+          ) : (
+            <>
+              {cart.map(item => (
+                <div key={item.id} style={{
+                  display: "flex", alignItems: "center", gap: 12,
+                  background: "white", borderRadius: 12, padding: 12,
+                  border: `2px solid #eee`, marginBottom: 10,
+                  boxShadow: `3px 3px 0 #eee`,
+                }}>
+                  <div style={{ fontSize: "2.5rem" }}>{item.emoji}</div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontWeight: 700 }}>{item.name}</div>
+                    <div style={{ color: G.green, fontWeight: 900 }}>{(item.price * item.qty).toFixed(1)} د</div>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <button onClick={() => updateQty(item.id, -1)} style={qBtn}>−</button>
+                    <span style={{ fontWeight: 700, minWidth: 24, textAlign: "center" }}>{item.qty}</span>
+                    <button onClick={() => updateQty(item.id, 1)} style={qBtn}>+</button>
+                  </div>
+                </div>
+              ))}
+              <div style={{ background: "white", borderRadius: 12, padding: 16, border: `2px solid ${G.green}`, marginTop: 16 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                  <span>المجموع الفرعي</span><span>{total.toFixed(1)} د</span>
+                </div>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+                  <span>التوصيل</span>
+                  <span style={{ color: delivery === 0 ? G.green : G.dark }}>{delivery === 0 ? "مجاني 🎉" : `${delivery} د`}</span>
+                </div>
+                {delivery > 0 && <div style={{ fontSize: "0.8rem", color: G.green, marginBottom: 12 }}>أضف {(100 - total).toFixed(1)} د للتوصيل المجاني</div>}
+                <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 900, fontSize: "1.2rem", borderTop: `2px solid #eee`, paddingTop: 12 }}>
+                  <span>الإجمالي</span><span style={{ color: G.green }}>{(total + delivery).toFixed(1)} د</span>
+                </div>
+              </div>
+              <button onClick={() => setStep("address")} style={primaryBtn}>التالي — العنوان ←</button>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* STEP: Address */}
+      {step === "address" && (
+        <div>
+          <h3 style={{ fontWeight: 900, marginBottom: 16 }}>📍 عنوان التوصيل</h3>
+          {[
+            { key: "city", label: "المدينة", placeholder: "مثال: الدار البيضاء" },
+            { key: "street", label: "الشارع والحي", placeholder: "مثال: شارع محمد الخامس، حي المعاريف" },
+            { key: "phone", label: "رقم الهاتف", placeholder: "06xxxxxxxx" },
+          ].map(f => (
+            <div key={f.key} style={{ marginBottom: 14 }}>
+              <label style={{ fontWeight: 700, display: "block", marginBottom: 6 }}>{f.label}</label>
+              <input
+                value={address[f.key]}
+                onChange={e => setAddress({ ...address, [f.key]: e.target.value })}
+                placeholder={f.placeholder}
+                style={{
+                  width: "100%", padding: "12px 14px", borderRadius: 10,
+                  border: `2.5px solid ${address[f.key] ? G.green : "#ddd"}`,
+                  fontSize: "0.95rem", outline: "none",
+                }}
+              />
+            </div>
+          ))}
+          <div style={{ display: "flex", gap: 10 }}>
+            <button onClick={() => setStep("cart")} style={secBtn}>← رجوع</button>
+            <button
+              onClick={() => address.city && address.street && address.phone && setStep("payment")}
+              style={{ ...primaryBtn, flex: 1, opacity: (!address.city || !address.street || !address.phone) ? 0.5 : 1 }}
+            >التالي — الدفع ←</button>
+          </div>
+        </div>
+      )}
+
+      {/* STEP: Payment */}
+      {step === "payment" && (
+        <div>
+          <h3 style={{ fontWeight: 900, marginBottom: 16 }}>💳 طريقة الدفع</h3>
+          {[
+            { id: "cash", label: "💵 نقداً عند الاستلام", desc: "ادفع عند وصول طلبيتك" },
+            { id: "card", label: "💳 بطاقة بنكية", desc: "Visa / Mastercard / CMI" },
+            { id: "wallet", label: "📱 محفظة إلكترونية", desc: "Orange Money / Inwi Money" },
+          ].map(m => (
+            <div key={m.id} onClick={() => setPayMethod(m.id)} style={{
+              background: payMethod === m.id ? G.greenP : "white",
+              border: `2.5px solid ${payMethod === m.id ? G.green : "#ddd"}`,
+              borderRadius: 12, padding: 14, marginBottom: 10, cursor: "pointer",
+              display: "flex", alignItems: "center", gap: 12,
+            }}>
+              <div style={{
+                width: 20, height: 20, borderRadius: "50%",
+                border: `3px solid ${payMethod === m.id ? G.green : "#ddd"}`,
+                background: payMethod === m.id ? G.green : "white",
+              }} />
+              <div>
+                <div style={{ fontWeight: 700 }}>{m.label}</div>
+                <div style={{ fontSize: "0.8rem", color: "#888" }}>{m.desc}</div>
+              </div>
+            </div>
+          ))}
+
+          {payMethod === "card" && (
+            <input
+              value={cardNum} onChange={e => setCardNum(e.target.value.slice(0,16))}
+              placeholder="رقم البطاقة: XXXX XXXX XXXX XXXX"
+              style={{
+                width: "100%", padding: "12px 14px", borderRadius: 10,
+                border: `2.5px solid ${G.green}`, fontSize: "0.95rem",
+                outline: "none", marginBottom: 14, letterSpacing: 2,
+              }}
+            />
+          )}
+
+          <div style={{ background: G.greenP, borderRadius: 12, padding: 14, marginBottom: 16, border: `2px solid ${G.green}` }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 900, fontSize: "1.1rem" }}>
+              <span>إجمالي الطلبية</span>
+              <span style={{ color: G.green }}>{(total + delivery).toFixed(1)} د</span>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 10 }}>
+            <button onClick={() => setStep("address")} style={secBtn}>← رجوع</button>
+            <button onClick={handleOrder} disabled={loading} style={{
+              ...primaryBtn, flex: 1, opacity: loading ? 0.7 : 1,
+              display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+            }}>
+              {loading ? <><span style={{ display: "inline-block", animation: "spin 1s linear infinite" }}>⏳</span> جاري المعالجة...</> : "✅ تأكيد الطلبية"}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const qBtn = {
+  width: 30, height: 30, borderRadius: 6, border: `2px solid #ddd`,
+  background: "white", cursor: "pointer", fontSize: "1.1rem", fontWeight: 700,
+  display: "flex", alignItems: "center", justifyContent: "center",
+};
+const primaryBtn = {
+  width: "100%", background: G.green, color: "white", border: "none",
+  padding: "14px", borderRadius: 12, cursor: "pointer", fontWeight: 700,
+  fontSize: "1rem", marginTop: 16, boxShadow: `4px 4px 0 ${G.gold}`,
+};
+const secBtn = {
+  background: "white", color: G.dark, border: `2px solid #ddd`,
+  padding: "14px 20px", borderRadius: 12, cursor: "pointer", fontWeight: 700,
+  marginTop: 16,
+};
+
+// ============================================================
+// AUTH PAGE
+// ============================================================
+function AuthPage({ setUser, setPage, showToast }) {
+  const [mode, setMode] = useState("login");
+  const [form, setForm] = useState({ name: "", email: "", password: "" });
+  const [error, setError] = useState("");
+
+  const DEMO_USERS = [
+    { email: "admin@elbaqal.ma", password: "admin123", name: "المدير", isAdmin: true },
+    { email: "user@test.ma", password: "user123", name: "زبون تجريبي", isAdmin: false },
+  ];
+
+  const handle = () => {
+    setError("");
+    if (mode === "login") {
+      const u = DEMO_USERS.find(u => u.email === form.email && u.password === form.password);
+      if (!u) { setError("البريد أو كلمة السر غلط!"); return; }
+      setUser(u);
+      showToast(`👋 مرحباً ${u.name}!`);
+      setPage("shop");
+    } else {
+      if (!form.name || !form.email || !form.password) { setError("عبي جميع الخانات!"); return; }
+      setUser({ name: form.name, email: form.email, isAdmin: false });
+      showToast("🎉 تم إنشاء الحساب!");
+      setPage("shop");
+    }
+  };
+
+  return (
+    <div style={{ paddingTop: 80, minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: "100px 1rem" }}>
+      <div style={{ width: "100%", maxWidth: 420 }}>
+        <div style={{ textAlign: "center", marginBottom: 24 }}>
+          <div style={{ fontSize: "3rem" }}>🔐</div>
+          <h2 style={{ fontWeight: 900, fontSize: "1.8rem" }}>{mode === "login" ? "مرحباً بيك" : "إنشاء حساب"}</h2>
+          <p style={{ color: "#888", marginTop: 4 }}>البقّال — حانوتك في جيبك</p>
+        </div>
+
+        <div style={{ background: "white", borderRadius: 20, padding: 24, border: `2.5px solid ${G.dark}`, boxShadow: `6px 6px 0 ${G.green}` }}>
+          {mode === "register" && (
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ fontWeight: 700, display: "block", marginBottom: 6 }}>الاسم الكامل</label>
+              <input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
+                placeholder="اسمك هنا..." style={inputStyle} />
+            </div>
+          )}
+          <div style={{ marginBottom: 14 }}>
+            <label style={{ fontWeight: 700, display: "block", marginBottom: 6 }}>البريد الإلكتروني</label>
+            <input value={form.email} onChange={e => setForm({ ...form, email: e.target.value })}
+              placeholder="example@email.com" style={inputStyle} />
+          </div>
+          <div style={{ marginBottom: 14 }}>
+            <label style={{ fontWeight: 700, display: "block", marginBottom: 6 }}>كلمة السر</label>
+            <input type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })}
+              placeholder="••••••••" style={inputStyle} />
+          </div>
+
+          {error && <div style={{ background: "#fef2f2", color: G.red, padding: "10px 14px", borderRadius: 8, marginBottom: 12, fontWeight: 700, fontSize: "0.9rem", animation: "shake 0.3s" }}>{error}</div>}
+
+          <button onClick={handle} style={{ ...primaryBtn, marginTop: 8 }}>
+            {mode === "login" ? "🔓 دخول" : "✅ إنشاء الحساب"}
+          </button>
+
+          <div style={{ textAlign: "center", marginTop: 16, fontSize: "0.9rem", color: "#666" }}>
+            {mode === "login" ? "ماعندكش حساب؟ " : "عندك حساب؟ "}
+            <span onClick={() => setMode(mode === "login" ? "register" : "login")}
+              style={{ color: G.green, fontWeight: 700, cursor: "pointer" }}>
+              {mode === "login" ? "سجل الآن" : "دخول"}
+            </span>
+          </div>
+
+          {mode === "login" && (
+            <div style={{ marginTop: 16, background: G.greenP, borderRadius: 10, padding: 12, fontSize: "0.8rem" }}>
+              <div style={{ fontWeight: 700, marginBottom: 4 }}>🧪 حسابات تجريبية:</div>
+              <div>👑 أدمين: <strong>admin@elbaqal.ma</strong> / <strong>admin123</strong></div>
+              <div>👤 زبون: <strong>user@test.ma</strong> / <strong>user123</strong></div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const inputStyle = {
+  width: "100%", padding: "12px 14px", borderRadius: 10,
+  border: `2.5px solid #ddd`, fontSize: "0.95rem", outline: "none",
+};
+
+// ============================================================
+// ORDERS PAGE
+// ============================================================
+function OrdersPage({ user, setPage }) {
+  if (!user) return (
+    <div style={{ paddingTop: 100, textAlign: "center", padding: "120px 1rem" }}>
+      <div style={{ fontSize: "4rem" }}>🔐</div>
+      <p style={{ color: "#666", marginTop: 12, marginBottom: 20 }}>سجل دخولك باش تشوف طلبياتك</p>
+      <button onClick={() => setPage("auth")} style={{ background: G.green, color: "white", border: "none", padding: "12px 28px", borderRadius: 10, cursor: "pointer", fontWeight: 700 }}>دخول</button>
+    </div>
+  );
+
+  return (
+    <div style={{ paddingTop: 80, maxWidth: 700, margin: "0 auto", padding: "100px 1rem 2rem" }}>
+      <h2 style={{ fontWeight: 900, fontSize: "1.5rem", marginBottom: 20 }}>📦 طلبياتي</h2>
+      {ORDERS_DATA.slice(0, 3).map(o => (
+        <div key={o.id} style={{
+          background: "white", borderRadius: 14, padding: 16,
+          border: `2.5px solid ${G.dark}`, boxShadow: `4px 4px 0 ${G.green}`,
+          marginBottom: 14,
+        }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+            <span style={{ fontWeight: 900, fontSize: "1rem" }}>#{o.id}</span>
+            <span style={{
+              background: o.status === "مكتمل" ? G.greenP : o.status === "جديد" ? "#fef9e7" : "#e8f4fd",
+              color: o.status === "مكتمل" ? G.green : o.status === "جديد" ? G.gold : "#2980b9",
+              padding: "4px 12px", borderRadius: 100, fontSize: "0.8rem", fontWeight: 700,
+            }}>{o.status}</span>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", color: "#666", fontSize: "0.85rem" }}>
+            <span>📅 {o.date}</span>
+            <span>🛍️ {o.items} منتجات</span>
+            <span style={{ color: G.green, fontWeight: 700 }}>{o.total} د</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ============================================================
+// ADMIN DASHBOARD
+// ============================================================
+function AdminPage({ showToast }) {
+  const [tab, setTab] = useState("overview");
+  const [products, setProducts] = useState(PRODUCTS_DATA);
+  const [orders, setOrders] = useState(ORDERS_DATA);
+  const [editProd, setEditProd] = useState(null);
+  const [newProd, setNewProd] = useState({ name: "", category: "خضرة", price: "", emoji: "🛒", origin: "", stock: "" });
+  const [showAdd, setShowAdd] = useState(false);
+
+  const totalRevenue = orders.reduce((s, o) => s + o.total, 0);
+  const newOrders = orders.filter(o => o.status === "جديد").length;
+
+  const tabs = [["overview","📊 نظرة عامة"], ["products","📦 المنتجات"], ["orders","🛒 الطلبيات"]];
+
+  const deleteProduct = (id) => {
+    setProducts(prev => prev.filter(p => p.id !== id));
+    showToast("🗑️ تم حذف المنتج");
+  };
+
+  const addProduct = () => {
+    if (!newProd.name || !newProd.price) { showToast("⚠️ عبي الاسم والثمن!"); return; }
+    setProducts(prev => [...prev, { ...newProd, id: Date.now(), price: +newProd.price, stock: +newProd.stock }]);
+    setNewProd({ name: "", category: "خضرة", price: "", emoji: "🛒", origin: "", stock: "" });
+    setShowAdd(false);
+    showToast("✅ تم إضافة المنتج!");
+  };
+
+  const updateStatus = (id, status) => {
+    setOrders(prev => prev.map(o => o.id === id ? { ...o, status } : o));
+    showToast("✅ تم تحديث الطلبية");
+  };
+
+  return (
+    <div style={{ paddingTop: 80 }}>
+      <div style={{ background: G.dark, padding: "1.5rem", borderBottom: `3px solid ${G.gold}` }}>
+        <h2 style={{ color: "white", fontWeight: 900, fontSize: "1.4rem" }}>⚙️ لوحة التحكم — البقّال</h2>
+      </div>
+
+      {/* Stats */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 12, padding: "1rem" }}>
+        {[
+          { label: "إجمالي الدخل", value: `${totalRevenue} د`, icon: "💰", color: G.green },
+          { label: "طلبيات جديدة", value: newOrders, icon: "🆕", color: G.gold },
+          { label: "المنتجات", value: products.length, icon: "📦", color: "#2980b9" },
+          { label: "الزبناء", value: 128, icon: "👥", color: G.clay },
+        ].map((s, i) => (
+          <div key={i} style={{
+            background: "white", borderRadius: 12, padding: 16,
+            border: `2.5px solid ${G.dark}`, boxShadow: `3px 3px 0 ${s.color}`,
+          }}>
+            <div style={{ fontSize: "1.8rem", marginBottom: 4 }}>{s.icon}</div>
+            <div style={{ fontSize: "1.5rem", fontWeight: 900, color: s.color }}>{s.value}</div>
+            <div style={{ fontSize: "0.8rem", color: "#888" }}>{s.label}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Tabs */}
+      <div style={{ display: "flex", gap: 0, margin: "0 1rem 1rem", borderRadius: 10, overflow: "hidden", border: `2px solid ${G.dark}` }}>
+        {tabs.map(([t, label]) => (
+          <button key={t} onClick={() => setTab(t)} style={{
+            flex: 1, padding: "10px", border: "none",
+            background: tab === t ? G.dark : "white",
+            color: tab === t ? "white" : G.dark,
+            fontWeight: 700, cursor: "pointer", fontSize: "0.85rem",
+            borderRight: "2px solid #ddd",
+          }}>{label}</button>
+        ))}
+      </div>
+
+      <div style={{ padding: "0 1rem 2rem" }}>
+
+        {/* OVERVIEW TAB */}
+        {tab === "overview" && (
+          <div style={{ background: "white", borderRadius: 14, padding: 20, border: `2px solid #eee` }}>
+            <h3 style={{ fontWeight: 900, marginBottom: 16 }}>📈 آخر الطلبيات</h3>
+            {orders.map(o => (
+              <div key={o.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 0", borderBottom: "1px solid #f0f0f0" }}>
+                <span style={{ fontWeight: 700 }}>#{o.id}</span>
+                <span style={{ fontSize: "0.85rem", color: "#666" }}>{o.customer}</span>
+                <span style={{
+                  background: o.status === "مكتمل" ? G.greenP : o.status === "جديد" ? "#fef9e7" : "#e8f4fd",
+                  color: o.status === "مكتمل" ? G.green : o.status === "جديد" ? G.gold : "#2980b9",
+                  padding: "3px 10px", borderRadius: 100, fontSize: "0.75rem", fontWeight: 700,
+                }}>{o.status}</span>
+                <span style={{ color: G.green, fontWeight: 900 }}>{o.total} د</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* PRODUCTS TAB */}
+        {tab === "products" && (
+          <div>
+            <button onClick={() => setShowAdd(!showAdd)} style={{
+              background: G.green, color: "white", border: "none",
+              padding: "10px 20px", borderRadius: 10, cursor: "pointer",
+              fontWeight: 700, marginBottom: 14, boxShadow: `3px 3px 0 ${G.gold}`,
+            }}>+ إضافة منتج جديد</button>
+
+            {showAdd && (
+              <div style={{ background: G.greenP, borderRadius: 14, padding: 16, marginBottom: 16, border: `2px solid ${G.green}` }}>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  {[
+                    { key: "name", label: "اسم المنتج" },
+                    { key: "emoji", label: "الإيموجي" },
+                    { key: "price", label: "الثمن (د)" },
+                    { key: "stock", label: "الكمية" },
+                    { key: "origin", label: "المصدر" },
+                  ].map(f => (
+                    <div key={f.key}>
+                      <label style={{ fontWeight: 700, fontSize: "0.85rem", display: "block", marginBottom: 4 }}>{f.label}</label>
+                      <input
+                        value={newProd[f.key]} onChange={e => setNewProd({ ...newProd, [f.key]: e.target.value })}
+                        style={{ ...inputStyle, padding: "8px 12px" }}
+                      />
+                    </div>
+                  ))}
+                  <div>
+                    <label style={{ fontWeight: 700, fontSize: "0.85rem", display: "block", marginBottom: 4 }}>الصنف</label>
+                    <select value={newProd.category} onChange={e => setNewProd({ ...newProd, category: e.target.value })}
+                      style={{ ...inputStyle, padding: "8px 12px" }}>
+                      {CATEGORIES.filter(c => c !== "الكل").map(c => <option key={c}>{c}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <button onClick={addProduct} style={{ ...primaryBtn, marginTop: 12 }}>✅ حفظ المنتج</button>
+              </div>
+            )}
+
+            <div style={{ display: "grid", gap: 10 }}>
+              {products.map(p => (
+                <div key={p.id} style={{
+                  background: "white", borderRadius: 12, padding: "12px 16px",
+                  border: `2px solid #eee`, display: "flex", alignItems: "center", gap: 12,
+                }}>
+                  <div style={{ fontSize: "2rem" }}>{p.emoji}</div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontWeight: 700 }}>{p.name}</div>
+                    <div style={{ fontSize: "0.8rem", color: "#888" }}>{p.category} · {p.origin}</div>
+                  </div>
+                  <div style={{ fontWeight: 900, color: G.green }}>{p.price} د</div>
+                  <div style={{ fontSize: "0.8rem", color: p.stock < 20 ? G.red : "#888" }}>مخزون: {p.stock}</div>
+                  <button onClick={() => deleteProduct(p.id)} style={{
+                    background: "#fef2f2", color: G.red, border: `2px solid ${G.red}`,
+                    padding: "4px 10px", borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: "0.8rem",
+                  }}>🗑️</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ORDERS TAB */}
+        {tab === "orders" && (
+          <div style={{ display: "grid", gap: 12 }}>
+            {orders.map(o => (
+              <div key={o.id} style={{
+                background: "white", borderRadius: 14, padding: 16,
+                border: `2.5px solid ${G.dark}`, boxShadow: `4px 4px 0 #eee`,
+              }}>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
+                  <div>
+                    <div style={{ fontWeight: 900 }}>#{o.id} — {o.customer}</div>
+                    <div style={{ fontSize: "0.8rem", color: "#888" }}>📅 {o.date} · {o.items} منتجات</div>
+                  </div>
+                  <div style={{ fontWeight: 900, color: G.green, fontSize: "1.1rem" }}>{o.total} د</div>
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  {["جديد", "قيد التوصيل", "مكتمل"].map(s => (
+                    <button key={s} onClick={() => updateStatus(o.id, s)} style={{
+                      padding: "6px 12px", borderRadius: 8, cursor: "pointer",
+                      fontWeight: 700, fontSize: "0.8rem", border: "2px solid",
+                      background: o.status === s ? G.dark : "white",
+                      color: o.status === s ? "white" : G.dark,
+                      borderColor: o.status === s ? G.dark : "#ddd",
+                    }}>{s}</button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================
+// APP ROOT
+// ============================================================
+export default function App() {
+  const [page, setPage] = useState("shop");
+  const [cart, setCart] = useState([]);
+  const [user, setUser] = useState(null);
+  const [toast, setToast] = useState("");
+
+  const showToast = useCallback((msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2500);
+  }, []);
+
+  const cartCount = cart.reduce((s, i) => s + i.qty, 0);
+
+  return (
+    <>
+      <style>{css}</style>
+      <Navbar page={page} setPage={setPage} cartCount={cartCount} user={user} setUser={setUser} />
+      {page === "shop" && <ShopPage cart={cart} setCart={setCart} showToast={showToast} />}
+      {page === "cart" && <CartPage cart={cart} setCart={setCart} setPage={setPage} user={user} showToast={showToast} />}
+      {page === "auth" && <AuthPage setUser={setUser} setPage={setPage} showToast={showToast} />}
+      {page === "orders" && <OrdersPage user={user} setPage={setPage} />}
+      {page === "admin" && user?.isAdmin && <AdminPage showToast={showToast} />}
+      <Toast msg={toast} />
+    </>
+  );
+}
